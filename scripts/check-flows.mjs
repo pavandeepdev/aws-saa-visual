@@ -1,0 +1,108 @@
+/* Uses the app like a learner: answers every question, walks every card and takes a mock exam.
+   node scripts/check-flows.mjs [m02 m03 ...] */
+import assert from 'node:assert/strict'
+import { allModules, pool, start } from './browser.mjs'
+
+const args = process.argv.slice(2)
+const ids = args.length ? args : allModules
+// Only the mock exam needs every module.
+const content = Object.fromEntries(await Promise.all((args.length ? args : allModules).map(async (id) => [id, await import(`../src/modules/${id}/content.ts`)])))
+const { browser, base, stop } = await start()
+const problems = []
+
+async function open(tag, path) {
+  const context = await browser.newContext({ viewport: { width: 1200, height: 900 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', (e) => problems.push(`${tag}: ${e.message.slice(0, 300)}`))
+  page.on('console', (m) => m.type() === 'error' && problems.push(`${tag}: ${m.text().slice(0, 300)}`))
+  await page.goto(base + path)
+  await page.waitForSelector('main h1')
+  return page
+}
+const press = (page, name) => page.getByRole('button', { name, exact: true }).click()
+const title = (page) => page.locator('main h1').first().innerText()
+
+/** All right except the first question. */
+async function exam(id) {
+  const { questions } = content[id]
+  const page = await open(id, `${id}/exam`)
+  for (let n = 0; n < questions.length; n++) {
+    const shown = await page.locator('.option input').first().getAttribute('name')
+    const q = questions.find((x) => x.id === shown)
+    assert.equal(await title(page), q.text, `${q.id}: text on screen`)
+    const pick = n === 0 ? q.options.map((_, i) => i).filter((i) => !q.correct.includes(i)).slice(0, q.correct.length) : q.correct
+    for (const i of pick) await page.locator(`[id="${shown}-${i}"]`).click()
+    await press(page, 'Check the answer')
+    assert.equal(await page.locator('.result.ok').count(), n === 0 ? 0 : 1, `${q.id}: graded`)
+    assert.ok((await page.locator('mark').count()) >= 1, `${q.id}: nothing marked`)
+    await press(page, n + 1 === questions.length ? 'See the result' : 'Next question')
+  }
+  assert.equal(await title(page), `${questions.length - 1} of ${questions.length} right`)
+  await page.goto(base)
+  await page.waitForSelector('.plot')
+  const percent = Math.round(((questions.length - 1) / questions.length) * 100)
+  assert.match(await page.locator(`.plot[href="#/${id}/learn"]`).innerText(), new RegExp(`Best ${percent}%`))
+  await page.context().close()
+}
+
+async function recall(id) {
+  const { cards } = content[id]
+  const page = await open(id, `${id}/recall`)
+  for (const c of cards) {
+    assert.equal(await title(page), c.front, `${c.id}: front`)
+    await press(page, 'Show the answer')
+    assert.equal(await page.locator('.back').innerText(), c.back, `${c.id}: back`)
+    await press(page, 'I knew it')
+  }
+  assert.match(await title(page), /walked the whole picture/)
+  await page.context().close()
+}
+
+const find = (key) => { const [id, q] = key.split('/'); return content[id].questions.find((x) => x.id === q) }
+async function mock(label, size) {
+  const page = await open('mock', 'mock')
+  await page.getByRole('button', { name: label }).click()
+  const wrongOnes = 3
+  for (let n = 0; n < size; n++) {
+    const key = await page.locator('.option input').first().getAttribute('name')
+    const q = find(key)
+    const pick = n < wrongOnes ? q.options.map((_, i) => i).filter((i) => !q.correct.includes(i)).slice(0, q.correct.length) : q.correct
+    for (const i of pick) await page.locator(`[id="${key}-${i}"]`).click()
+    assert.equal(await page.locator('mark, .option.right').count(), 0, 'the mock exam must not show answers early')
+    if (n === 1) await press(page, 'Flag')
+    if (n === 4) {
+      await page.reload()
+      await page.waitForSelector('.question')
+      assert.match(await page.locator('.mock-bar').innerText(), new RegExp(`Question 5 of ${size}`), 'a reload keeps the place')
+      assert.equal(await page.locator('.mock-grid .has').count(), 5, 'a reload keeps the answers')
+      assert.equal(await page.locator('.mock-grid .flag').count(), 1, 'a reload keeps the flag')
+    }
+    if (n < size - 1) await press(page, 'Next')
+  }
+  await press(page, 'End the exam')
+  await press(page, 'Finish the exam')
+  assert.match(await title(page), new RegExp(`^${size - wrongOnes} of ${size} right`))
+  assert.equal(await page.locator('details.quick').count(), wrongOnes)
+  await page.locator('details.quick summary').first().click()
+  await page.locator('details.quick a').first().click()
+  await page.waitForSelector('.concept')
+  // When the time runs out, the exam ends by itself.
+  await page.goto(`${base}mock`)
+  await page.getByRole('button', { name: 'New exam' }).click()
+  await page.getByRole('button', { name: label }).click()
+  await page.waitForSelector('.mock-bar')
+  await page.evaluate(() => { const run = JSON.parse(localStorage.mock); localStorage.mock = JSON.stringify({ ...run, endsAt: Date.now() - 1000 }) })
+  await page.reload()
+  await page.waitForSelector('main h1')
+  await page.waitForFunction(() => /^0 of/.test(document.querySelector('main h1').innerText))
+  await page.context().close()
+}
+
+const guard = (name, job) => () => job().catch((e) => problems.push(`${name}: ${e.message.slice(0, 400)}`))
+const jobs = ids.flatMap((id) => [guard(`${id} exam`, () => exam(id)), guard(`${id} recall`, () => recall(id))])
+if (!args.length) jobs.unshift(guard('mock 65', () => mock('Full exam', 65)), guard('mock 20', () => mock('Short exam', 20)))
+await pool(jobs)
+await stop()
+console.log(problems.length ? [...new Set(problems)].join('\n') : `All flows work in ${ids.join(', ')}${args.length ? '' : ' and in the mock exam'}`)
+process.exit(problems.length ? 1 : 0)
