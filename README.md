@@ -5,7 +5,9 @@ Each module is one picture. Every idea has a place in it, so you can walk throug
 
 It covers the whole exam in 21 modules, plus a full-length mock exam.
 
-## Run it
+**Use it online: https://pavandeepdev.github.io/aws-saa-visual/**
+
+## Run it on your computer
 
 Needs Node 24 or later.
 
@@ -41,6 +43,10 @@ Progress is stored in the browser. Nothing is sent anywhere.
     npm run check:flows  # answers every question, walks through every card, takes the mock exam
 
 The last two need Google Chrome. To check only some modules, add their names: `node scripts/check-ui.mjs m02 m03`
+
+## Publishing
+
+Every push to `main` is tested, built and published on GitHub Pages by `.github/workflows/pages.yml`. If a test fails, the old version stays online.
 
 ## Add or change a module
 
