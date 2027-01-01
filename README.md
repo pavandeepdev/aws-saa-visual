@@ -18,11 +18,12 @@ Open http://localhost:5180
 
 ## The home page
 
-A map of all modules with your best score and the memory cards that are due today. Start at module 1 if AWS is new to you.
+A map of all modules with your progress, your best score and the memory cards that are due today. Start at module 1 if AWS is new to you.
 
 ## The four views of a module
 
 - **Learn**: 9 to 14 places. Each has a plain explanation, pictures you can operate, a memory line, exam clues, a common trap, one exam question and expert notes. Each place says how well you need to know it. Tables compare the services that get mixed up.
+  Mark each topic as done when you know it. Progress bars show how far you are in the module and in the whole course.
 - **Recall**: the picture without its words, then cards. Cards you know come back after 1, 3, 7 and 14 days.
 - **Exam**: scenario questions with a reason for every option, right or wrong, and the words that decide the answer.
 - **Cheat sheet**: the whole module, ready to print on one sheet of A4 paper, front and back.

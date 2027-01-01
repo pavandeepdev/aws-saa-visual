@@ -99,8 +99,33 @@ async function mock(label, size) {
   await page.context().close()
 }
 
+/** Ticking a topic is saved, shown on the home page, and can be undone. */
+async function progress(id) {
+  const total = content[id].concepts.length
+  const page = await open('progress', `${id}/learn`)
+  await page.getByRole('button', { name: 'Mark this topic as done' }).first().click()
+  await page.locator('.checklist input').nth(1).check()
+  const shown = () => page.locator('.done-bar b').innerText()
+  assert.equal(await shown(), `2 of ${total} topics done`)
+  assert.equal(await page.locator('.spot.done').count(), 2, 'finished places get a tick in the picture')
+  await page.reload()
+  await page.waitForSelector('.checklist')
+  assert.equal(await shown(), `2 of ${total} topics done`, 'a reload keeps the ticks')
+  await page.goto(base)
+  await page.waitForSelector('.home-progress')
+  assert.match(await shown(), /^2 of \d+ topics done/)
+  await page.goto(`${base}${id}/learn`)
+  await page.waitForSelector('.checklist')
+  await page.getByRole('button', { name: /Click to undo/ }).first().click()
+  assert.equal(await shown(), `1 of ${total} topics done`)
+  for (const box of await page.locator('.checklist input').all()) await box.check()
+  assert.equal(await shown(), `All ${total} topics done`)
+  await page.context().close()
+}
+
 const guard = (name, job) => () => job().catch((e) => problems.push(`${name}: ${e.message.slice(0, 400)}`))
 const jobs = ids.flatMap((id) => [guard(`${id} exam`, () => exam(id)), guard(`${id} recall`, () => recall(id))])
+jobs.unshift(guard('progress', () => progress(ids[0])))
 if (!args.length) jobs.unshift(guard('mock 65', () => mock('Full exam', 65)), guard('mock 20', () => mock('Short exam', 20)))
 await pool(jobs)
 await stop()

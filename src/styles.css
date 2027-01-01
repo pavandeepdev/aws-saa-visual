@@ -73,6 +73,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--orange); width
 .spot { position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; margin: -22px 0 0 -22px; border: 0; background: none; display: grid; place-items: center; border-radius: 50%; }
 .spot:hover:not(:disabled) { background: none; }
 .spot span, .num { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--orange); color: var(--orange-ink); font: 700 17px/1 var(--head); border: 2px solid #10223a; flex: none; }
+.spot.done span { background: #1f6fae; color: #fff; }
+.spot.done span::after { content: '✓'; position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #10223a; font: 700 10px/14px var(--body); }
 button.spot:hover span { transform: scale(1.15); }
 .dim { opacity: 0.2; }
 .no-words .word { visibility: hidden; }
@@ -282,6 +284,15 @@ mark { background: var(--orange); color: var(--orange-ink); padding: 1px 4px; bo
 .plot { margin-inline: 7px; display: grid; align-content: start; gap: 2px; text-decoration: none; padding: 12px; border-radius: 8px; background: var(--panel); border: 2px solid transparent; }
 .plot:hover { border-color: var(--orange); } .plot b { font: 600 18px/1.2 var(--head); margin-top: 8px; } .plot > span { color: var(--soft); font-size: 15px; }
 .plot small { font-size: 14px; font-weight: 500; margin-top: 6px; } .plot.passed small { color: var(--ok); font-weight: 700; }
+.plot .track { display: block; height: 6px; margin-top: 4px; } .plot .track span { display: block; height: 100%; background: #1f6fae; } .plot .all-done { color: var(--ok); font-weight: 700; }
+.home-progress { display: grid; gap: 8px; margin-bottom: 24px; } .home-progress h2, .checklist h2 { font-size: 24px; }
+
+/* Topics the learner has ticked */
+.done-bar { display: grid; gap: 6px; } .done-bar p { display: flex; justify-content: space-between; font-size: 17px; }
+.home-progress .track { background: var(--panel); }
+.checklist { display: grid; gap: 12px; padding-block: 28px; border-bottom: 1px solid var(--line); }
+.checklist ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 20px; }
+.finish { grid-column: 1 / -1; min-height: 52px; font-size: 17px; } .finish.done { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
 .plot-art { display: flex; justify-content: space-between; align-items: start; } .plot-art svg { width: 72px; height: 72px; }
 .top select { font: 500 15px var(--body); min-height: 44px; max-width: 300px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); }
 
@@ -349,6 +360,8 @@ fieldset:enabled .option:hover { background: var(--sky-pale); }
   /* Drawings shrink to about half here, so small words grow and number dots shrink. The dot keeps its 44 px touch area. */
   .visual .s-small { font-size: 18px; }
   .scene .spot span { width: 24px; height: 24px; font-size: 13px; border-width: 1.5px; }
+  /* No room for the tick here. The blue dot and the list below show it. */
+  .spot.done span::after { content: none; }
   .sort-bins[data-bins='3'] { grid-template-columns: minmax(0, 1fr); }
   .top select { max-width: 100%; order: 2; flex: 1 1 100%; }
   .switch { order: 1; }

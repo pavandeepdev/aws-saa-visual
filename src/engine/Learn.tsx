@@ -3,7 +3,9 @@ import { modules } from '../modules/index.ts'
 import { isCorrect } from './grade.ts'
 import { QuestionCard } from './QuestionCard.tsx'
 import { Soft } from './Soft.tsx'
+import { ProgressBar } from './ProgressBar.tsx'
 import type { Concept, CourseModule, Focus, Question } from './types.ts'
+import { useStored } from './useStored.ts'
 import { VersusTable } from './VersusTable.tsx'
 
 export const FOCUS: Record<Focus, string> = {
@@ -15,6 +17,8 @@ export const FOCUS: Record<Focus, string> = {
 export function Learn({ module, expert }: { module: CourseModule; expert: boolean }) {
   const { Scene, concepts } = module
   const following = modules[modules.findIndex((m) => m.id === module.id) + 1]
+  const [done, setDone] = useStored<string[]>(`${module.id}:done`, [])
+  const toggle = (id: string) => setDone(done.includes(id) ? done.filter((d) => d !== id) : [...done, id])
   const go = (stop: number) => {
     const c = concepts.find((x) => x.stop === stop)!
     const hash = `#/${module.id}/learn/${c.id}`
@@ -28,9 +32,19 @@ export function Learn({ module, expert }: { module: CourseModule; expert: boolea
           <h1>{module.title}</h1>
           <p>{module.place}. {module.intro} Select a number to start there.</p>
         </div>
-        <Scene onStop={go} />
+        <Scene onStop={go} done={concepts.filter((c) => done.includes(c.id)).map((c) => c.stop)} />
       </section>
-      {concepts.map((c) => <ConceptSection key={c.id} module={module} concept={c} expert={expert} />)}
+      <section className="band checklist" aria-labelledby="checklist-title">
+        <h2 id="checklist-title">Your topics</h2>
+        <ProgressBar done={concepts.filter((c) => done.includes(c.id)).length} total={concepts.length} />
+        <p>Tick a topic when you know it. Tick again to undo.</p>
+        <ul>
+          {concepts.map((c) => (
+            <li key={c.id}><label className="check"><input type="checkbox" checked={done.includes(c.id)} onChange={() => toggle(c.id)} /><span>{c.stop}. {c.name}</span></label></li>
+          ))}
+        </ul>
+      </section>
+      {concepts.map((c) => <ConceptSection key={c.id} module={module} concept={c} expert={expert} done={done.includes(c.id)} onDone={() => toggle(c.id)} />)}
       {module.versus.length > 0 && (
         <section className="band versus-band" id="look-alikes">
           <h2>Look-alikes that are easy to mix up</h2>
@@ -50,7 +64,7 @@ export function Learn({ module, expert }: { module: CourseModule; expert: boolea
   )
 }
 
-function ConceptSection({ module, concept: c, expert }: { module: CourseModule; concept: Concept; expert: boolean }) {
+function ConceptSection({ module, concept: c, expert, done, onDone }: { module: CourseModule; concept: Concept; expert: boolean; done: boolean; onDone: () => void }) {
   const [First, ...more] = [module.visuals[c.id] ?? []].flat()
   const question = module.questions.find((q) => q.concept === c.id)
   return (
@@ -87,6 +101,7 @@ function ConceptSection({ module, concept: c, expert }: { module: CourseModule; 
         <summary>Expert notes</summary>
         <ul>{c.expert.map((e) => <li key={e}>{e}</li>)}</ul>
       </details>
+      <button type="button" className={done ? 'finish done' : 'finish primary'} onClick={onDone}>{done ? '✓ Done. Click to undo' : 'Mark this topic as done'}</button>
     </section>
   )
 }

@@ -1,6 +1,7 @@
 import { catalog } from '../modules/catalog.ts'
 import { modules } from '../modules/index.ts'
 import { Glyph } from './kit/Glyph.tsx'
+import { ProgressBar } from './ProgressBar.tsx'
 import { isDue, localDate, type CardState } from './review.ts'
 import { readStored } from './useStored.ts'
 
@@ -28,9 +29,10 @@ export function Home() {
   const today = localDate(new Date())
   const rows = modules.map((m) => {
     const cards = Object.values(readStored<Record<string, CardState>>(`${m.id}:cards`, {}))
-    return { m, due: cards.filter((c) => isDue(c, today)).length, started: cards.length > 0, best: readStored<Score | null>(`${m.id}:best`, null) }
+    const done = Math.min(readStored<string[]>(`${m.id}:done`, []).length, m.topics)
+    return { m, done, due: cards.filter((c) => isDue(c, today)).length, best: readStored<Score | null>(`${m.id}:best`, null) }
   })
-  const next = rows.find((r) => !r.best || r.best.right / r.best.total < 0.8) ?? rows[0]
+  const next = rows.find((r) => r.done < r.m.topics && (!r.best || r.best.right / r.best.total < 0.8)) ?? rows[0]
   return (
     <>
       <section className="home-hero">
@@ -45,8 +47,12 @@ export function Home() {
         <Street />
       </section>
       <section className="home-map" aria-label="Modules">
+        <div className="home-progress">
+          <h2>Your progress</h2>
+          <ProgressBar done={rows.reduce((n, r) => n + r.done, 0)} total={rows.reduce((n, r) => n + r.m.topics, 0)} />
+        </div>
         <ol>
-          {rows.map(({ m, due, started, best }) => (
+          {rows.map(({ m, done, due, best }) => (
             <li key={m.id}>
               <a href={`#/${m.id}/learn`} className={best && best.right / best.total >= 0.8 ? 'plot passed' : 'plot'}>
                 <span className="plot-art">
@@ -55,7 +61,9 @@ export function Home() {
                 </span>
                 <b>{m.title}</b>
                 <span>{m.place}</span>
-                <small>{[best && `Best ${Math.round((best.right / best.total) * 100)}%`, due > 0 && `${due} ${due === 1 ? 'card' : 'cards'} due`].filter(Boolean).join(' · ') || (started ? 'Cards up to date' : 'Not started')}</small>
+                <small className={done === m.topics ? 'all-done' : undefined}>{done === m.topics ? `✓ All ${m.topics} done` : `${done} of ${m.topics} done`}</small>
+                <span className="track" aria-hidden="true"><span style={{ width: `${(done / m.topics) * 100}%` }} /></span>
+                {(best || due > 0) && <small>{[best && `Best ${Math.round((best.right / best.total) * 100)}%`, due > 0 && `${due} ${due === 1 ? 'card' : 'cards'} due`].filter(Boolean).join(' · ')}</small>}
               </a>
             </li>
           ))}

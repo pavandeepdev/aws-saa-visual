@@ -64,6 +64,8 @@ export interface ModuleContent {
 }
 
 export interface SceneProps {
+  /** Stops the learner has finished. They turn blue and get a tick. */
+  done?: number[]
   /** Highlight one stop and show only its half of the picture. */
   focus?: number
   /** Hide the words in the picture so the learner has to recall them. */
@@ -79,6 +81,8 @@ export interface ModuleParts extends ModuleContent {
 }
 
 export interface ModuleMeta {
+  /** How many places the module has. A test keeps it equal to the content. */
+  topics: number
   id: string
   number: number
   title: string

@@ -17,7 +17,7 @@ export interface Half {
 
 /** Build a module's picture from two halves. They sit side by side, or stack on a phone. */
 export function makeScene(concepts: Concept[], halves: [Half, Half]): ComponentType<SceneProps> {
-  return function Scene({ focus, hideWords, onStop }) {
+  return function Scene({ focus, hideWords, onStop, done }) {
     const part: Part = (stop, art) => <g key={stop} data-stop={stop} className={focus && focus !== stop ? 'dim' : undefined}>{art}</g>
     const visible = halves.filter((h) => !focus || focus in h.spots)
     return (
@@ -28,8 +28,9 @@ export function makeScene(concepts: Concept[], halves: [Half, Half]): ComponentT
             {concepts.filter((c) => c.stop in half.spots && (!focus || c.stop === focus)).map((c) => {
               const [x, y] = half.spots[c.stop]
               const style = { left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%` }
+              const finished = done?.includes(c.stop)
               return onStop
-                ? <button key={c.id} type="button" className="spot" style={style} onClick={() => onStop(c.stop)} aria-label={`${c.stop}. ${c.name}`}><span>{c.stop}</span></button>
+                ? <button key={c.id} type="button" className={finished ? 'spot done' : 'spot'} style={style} onClick={() => onStop(c.stop)} aria-label={`${c.stop}. ${c.name}${finished ? ', done' : ''}`}><span>{c.stop}</span></button>
                 : <span key={c.id} className="spot" style={style}><span>{c.stop}</span></span>
             })}
           </div>

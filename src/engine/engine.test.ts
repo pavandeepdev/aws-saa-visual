@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { catalog } from '../modules/catalog.ts'
 import { isCorrect } from './grade.ts'
 import { buildMock, clock, DOMAINS, domainScores, seededOrder } from './mock.ts'
 import { breakLong, markPhrases, sentence } from './text.ts'
@@ -72,4 +73,8 @@ test('long names: break between their parts, short names stay whole', () => {
   assert.deepEqual(breakLong('Use aws:MultiFactorAuthPresent here'), ['Use ', 'aws:', 'Multi', 'Factor', 'Auth', 'Present', ' here'])
   assert.deepEqual(breakLong('StatusCheckFailed_System'), ['Status', 'Check', 'Failed_', 'System'])
   assert.deepEqual(breakLong('CloudFront with DynamoDB'), ['CloudFront with DynamoDB'])
+})
+
+test('progress: the catalog knows how many topics each module has', async () => {
+  for (const m of catalog) assert.equal(m.topics, (await import(`../modules/${m.id}/content.ts`)).concepts.length, m.id)
 })
