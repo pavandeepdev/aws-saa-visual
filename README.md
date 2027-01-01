@@ -34,7 +34,12 @@ A map of all modules with your progress, your best score and the memory cards th
 You can flag questions and reload the page without losing your answers. The result shows a score per domain and links each mistake to its lesson.
 The real exam gives a scaled score from 100 to 1000 and needs 720. The percentage here is only an estimate.
 
-Progress is stored in the browser. Nothing is sent anywhere.
+## Progress and sync
+
+Progress is stored in the browser. On GitHub Pages nothing is sent anywhere.
+
+The Vercel version can also sync progress between devices. The learner gets a random code on the home page and enters it on the other device. There is no account, and a lost code cannot be recovered. Finished topics, memory cards and best scores are synced; a running mock exam is not.
+Each sync goes to `api/progress.js`, which saves to a SQLite database at Turso. The database holds a hash of the code, not the code itself.
 
 ## Checks
 
@@ -48,6 +53,13 @@ The last two need Google Chrome. To check only some modules, add their names: `n
 ## Publishing
 
 Every push to `main` is tested, built and published on GitHub Pages by `.github/workflows/pages.yml`. If a test fails, the old version stays online.
+
+The Vercel project needs two environment variables, for Production:
+
+- `TURSO_DATABASE_URL`: the `libsql://` address of the database
+- `TURSO_AUTH_TOKEN`: a read and write token for that database. Mark it as sensitive and never put it in this repository.
+
+The tables are created on first use. `npm run dev` needs neither variable: it uses the file `local.db`.
 
 ## Add or change a module
 

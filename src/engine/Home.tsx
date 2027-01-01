@@ -1,9 +1,12 @@
+import { useReducer } from 'react'
 import { catalog } from '../modules/catalog.ts'
 import { modules } from '../modules/index.ts'
 import { Glyph } from './kit/Glyph.tsx'
 import { ProgressBar } from './ProgressBar.tsx'
 import { isDue, localDate, type CardState } from './review.ts'
-import { readStored } from './useStored.ts'
+import { canSync } from './sync.ts'
+import { SyncPanel } from './SyncPanel.tsx'
+import { readStored, useOutsideChange } from './useStored.ts'
 
 export interface Score { right: number; total: number }
 
@@ -26,6 +29,8 @@ function Street() {
 }
 
 export function Home() {
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  useOutsideChange(redraw)
   const today = localDate(new Date())
   const rows = modules.map((m) => {
     const cards = Object.values(readStored<Record<string, CardState>>(`${m.id}:cards`, {}))
@@ -50,6 +55,7 @@ export function Home() {
         <div className="home-progress">
           <h2>Your progress</h2>
           <ProgressBar done={rows.reduce((n, r) => n + r.done, 0)} total={rows.reduce((n, r) => n + r.m.topics, 0)} />
+          {canSync && <SyncPanel />}
         </div>
         <ol>
           {rows.map(({ m, done, due, best }) => (

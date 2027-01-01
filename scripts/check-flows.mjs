@@ -1,12 +1,13 @@
 /* Uses the app like a learner: answers every question, walks every card and takes a mock exam.
-   node scripts/check-flows.mjs [m02 m03 ...] */
+   node scripts/check-flows.mjs [m02 m03 ... mock] */
 import assert from 'node:assert/strict'
 import { allModules, pool, start } from './browser.mjs'
 
 const args = process.argv.slice(2)
-const ids = args.length ? args : allModules
+const withMock = !args.length || args.includes('mock')
+const ids = args.length ? args.filter((a) => a !== 'mock') : allModules
 // Only the mock exam needs every module.
-const content = Object.fromEntries(await Promise.all((args.length ? args : allModules).map(async (id) => [id, await import(`../src/modules/${id}/content.ts`)])))
+const content = Object.fromEntries(await Promise.all((withMock ? allModules : ids).map(async (id) => [id, await import(`../src/modules/${id}/content.ts`)])))
 const { browser, base, stop } = await start()
 const problems = []
 
@@ -15,7 +16,7 @@ async function open(tag, path) {
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
   page.on('pageerror', (e) => problems.push(`${tag}: ${e.message.slice(0, 300)}`))
-  page.on('console', (m) => m.type() === 'error' && problems.push(`${tag}: ${m.text().slice(0, 300)}`))
+  page.on('console', (m) => m.type() === 'error' && !(tag.startsWith('sync') && m.text().includes('503')) && problems.push(`${tag}: ${m.text().slice(0, 300)}`))
   await page.goto(base + path)
   await page.waitForSelector('main h1')
   return page
@@ -123,11 +124,70 @@ async function progress(id) {
   await page.context().close()
 }
 
+/** Two devices share progress through a code. Each context has its own storage, like a separate browser. */
+async function sync(id) {
+  const ids = content[id].concepts.map((c) => c.id)
+  const key = `${id}:done`
+  const stored = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]').sort(), key)
+  const same = async (page, want) => page.waitForFunction(([k, w]) => JSON.stringify(JSON.parse(localStorage.getItem(k) ?? '[]').sort()) === w, [key, JSON.stringify([...want].sort())])
+  const tick = (page, n) => page.locator('.checklist input').nth(n).click()
+  const saved = (page) => page.waitForFunction((k) => JSON.parse(localStorage.sync).seen[k]?.raw === localStorage.getItem(k), key)
+  const go = async (page, path, wait) => { await page.goto(base + path); await page.waitForSelector(wait) }
+
+  const a = await open('sync a', `${id}/learn`)
+  await tick(a, 0)
+  await go(a, '', '.sync')
+  await press(a, 'Get a sync code')
+  const code = await a.locator('#sync-code').innerText()
+  await saved(a)
+
+  const b = await open('sync b', `${id}/learn`)
+  await tick(b, 1)
+  await go(b, '', '.sync')
+  await press(b, 'I have a code')
+  await b.fill('#sync-input', 'abc')
+  await press(b, 'Connect')
+  await b.getByText('A code has 20 letters').waitFor()
+  await b.fill('#sync-input', code.toLowerCase())
+  await press(b, 'Connect')
+  await same(b, [ids[0], ids[1]])
+  assert.match(await b.locator('.done-bar b').innerText(), /^2 of/, 'the home page shows the joined progress at once')
+
+  // Device A has the lesson open and gets both changes: one added, one cleared.
+  await go(b, `${id}/learn`, '.checklist')
+  await tick(b, 2)
+  await tick(b, 0)
+  await saved(b)
+  await go(a, `${id}/learn`, '.checklist')
+  await a.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await same(a, [ids[1], ids[2]])
+  await a.waitForFunction(() => /^2 of/.test(document.querySelector('.done-bar b').innerText))
+
+  // Offline changes are sent later.
+  await a.route('**/api/progress', (r) => r.fulfill({ status: 503, body: '{}' }))
+  await tick(a, 3)
+  await go(a, '', '.sync')
+  await a.getByRole('button', { name: 'Try again' }).waitFor()
+  await a.unroute('**/api/progress')
+  await press(a, 'Try again')
+  await saved(a)
+  await b.reload()
+  await same(b, [ids[1], ids[2], ids[3]])
+
+  // Stopping keeps the progress on this device.
+  await go(b, '', '.sync')
+  await press(b, 'Stop sync on this device')
+  await b.getByRole('button', { name: 'Get a sync code' }).waitFor()
+  assert.equal((await stored(b)).length, 3)
+  await a.context().close()
+  await b.context().close()
+}
+
 const guard = (name, job) => () => job().catch((e) => problems.push(`${name}: ${e.message.slice(0, 400)}`))
 const jobs = ids.flatMap((id) => [guard(`${id} exam`, () => exam(id)), guard(`${id} recall`, () => recall(id))])
-jobs.unshift(guard('progress', () => progress(ids[0])))
-if (!args.length) jobs.unshift(guard('mock 65', () => mock('Full exam', 65)), guard('mock 20', () => mock('Short exam', 20)))
+if (ids.length) jobs.unshift(guard('progress', () => progress(ids[0])), guard('sync', () => sync(ids[0])))
+if (withMock) jobs.unshift(guard('mock 65', () => mock('Full exam', 65)), guard('mock 20', () => mock('Short exam', 20)))
 await pool(jobs)
 await stop()
-console.log(problems.length ? [...new Set(problems)].join('\n') : `All flows work in ${ids.join(', ')}${args.length ? '' : ' and in the mock exam'}`)
+console.log(problems.length ? [...new Set(problems)].join('\n') : `All flows work in ${[...ids, ...(withMock ? ['the mock exam'] : [])].join(', ')}`)
 process.exit(problems.length ? 1 : 0)

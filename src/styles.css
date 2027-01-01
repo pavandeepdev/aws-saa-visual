@@ -290,6 +290,9 @@ mark { background: var(--orange); color: var(--orange-ink); padding: 1px 4px; bo
 /* Topics the learner has ticked */
 .done-bar { display: grid; gap: 6px; } .done-bar p { display: flex; justify-content: space-between; font-size: 17px; }
 .home-progress .track { background: var(--panel); }
+.sync { display: grid; gap: 10px; margin-top: 8px; } .sync p { max-width: 62ch; }
+.sync input { font: 500 16px/1.25 var(--body); min-height: 44px; padding: 8px 12px; width: 300px; max-width: 100%; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--panel); color: var(--ink); }
+#sync-code { font-size: 17px; }
 .checklist { display: grid; gap: 12px; padding-block: 28px; border-bottom: 1px solid var(--line); }
 .checklist ul { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 0 20px; }
 .finish { grid-column: 1 / -1; min-height: 52px; font-size: 17px; } .finish.done { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
