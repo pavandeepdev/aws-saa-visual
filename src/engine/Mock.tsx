@@ -86,10 +86,12 @@ export function Mock() {
     const right = results.filter((r) => r.right).length
     const percent = Math.round((right / items.length) * 100)
     const wrong = results.filter((r) => !r.right)
+    const blank = items.filter((q) => !run.answers[q.key]?.length).length
     return (
       <section className="band exam">
         <h1>{right} of {items.length} right, {percent}%</h1>
-        <p>{percent >= 80 ? 'Strong. Repeat this with a fresh exam before you book.' : percent >= 72 ? 'Close to the line. AWS scales the real score, so aim for 80%.' : 'Not ready yet. Work through the list below, then try again.'}</p>
+        <p>{percent >= 80 ? 'Strong. Repeat this with a fresh exam before you book.' : percent >= 72 ? 'Close to the line. AWS scales the real score, so aim for 80%.' : 'You are not ready for the real exam yet. Learn from the questions below, then try again.'}</p>
+        {blank > 0 && <p>You left {blank} {blank === 1 ? 'question' : 'questions'} blank. Blank counts as wrong, as in the real exam.</p>}
         <h2>By exam domain</h2>
         <ul className="domains">
           {domainScores(results).map((d) => (
